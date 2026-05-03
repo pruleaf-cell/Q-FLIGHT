@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Combat - Flight Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        
+        #startScreen h1 {
+            color: #fff;
+            font-size: 4rem;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            margin-bottom: 2rem;
+            letter-spacing: 5px;
+        }
+        
+        .plane-selection {
+            display: flex;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        .plane-card {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 300px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .plane-card:hover {
+            transform: translateY(-10px);
+            border-color: #4ecdc4;
+            box-shadow: 0 20px 40px rgba(78, 205, 196, 0.3);
+        }
+        
+        .plane-card.selected {
+            border-color: #4ecdc4;
+            background: rgba(78, 205, 196, 0.2);
+        }
+        
+        .plane-card h3 {
+            color: #fff;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+        
+        .plane-icon {
+            width: 100%;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+        }
+        
+        .stats {
+            color: #fff;
+            font-size: 0.9rem;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            align-items: center;
+        }
+        
+        .stat-bar {
+            width: 150px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .stat-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        
+        .speed-fill { background: linear-gradient(90deg, #ff6b6b, #ee5a6f); }
+        .maneuver-fill { background: linear-gradient(90deg, #4ecdc4, #44a08d); }
+        .armor-fill { background: linear-gradient(90deg, #f9ca24, #f0932b); }
+        .firepower-fill { background: linear-gradient(90deg, #6c5ce7, #a29bfe); }
+        
+        #startBtn {
+            background: linear-gradient(135deg, #4ecdc4, #44a08d);
+            color: #fff;
+            border: none;
+            padding: 1rem 3rem;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        #startBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(78, 205, 196, 0.4);
+        }
+        
+        #startBtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 1.2rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 50;
+            display: none;
+        }
+        
+        .hud-element {
+            margin-bottom: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 5px;
+            border-left: 3px solid #4ecdc4;
+        }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            z-index: 50;
+            display: none;
+            pointer-events: none;
+        }
+        
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+        }
+        
+        #crosshair::before {
+            width: 2px;
+            height: 10px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        #crosshair::after {
+            width: 10px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+        
+        #gameOverScreen h2 {
+            color: #ff6b6b;
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+        
+        #gameOverScreen p {
+            color: #fff;
+            font-size: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        #blackScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: none;
+            z-index: 300;
+        }
+        
+        .instructions {
+            color: rgba(255, 255, 255, 0.7);
+            margin-top: 2rem;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+        
+        #levelIndicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff;
+            font-size: 1.5rem;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 5px;
+            z-index: 50;
+            display: none;
+        }
+        
+        #healthBar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            overflow: hidden;
+            z-index: 50;
+            display: none;
+        }
+        
+        #healthFill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff6b6b, #ee5a6f);
+            transition: width 0.3s ease;
+        }
+        
+        #ammoIndicator {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: #fff;
+            font-size: 1.2rem;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 5px;
+            z-index: 50;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="startScreen">
+        <h1>SKY COMBAT</h1>
+        <div class="plane-selection">
+            <div class="plane-card" data-plane="fighter">
+                <div class="plane-icon">✈️</div>
+                <h3>Fighter Jet</h3>
+                <div class="stats">
+                    <div class="stat-row">
+                        <span>Speed</span>
+                        <div class="stat-bar"><div class="stat-fill speed-fill" style="width: 90%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Maneuverability</span>
+                        <div class="stat-bar"><div class="stat-fill maneuver-fill" style="width: 75%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Armor</span>
+                        <div class="stat-bar"><div class="stat-fill armor-fill" style="width: 60%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Firepower</span>
+                        <div class="stat-bar"><div class="stat-fill firepower-fill" style="width: 85%"></div></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plane-card" data-plane="propeller">
+                <div class="plane-icon">🛩️</div>
+                <h3>Propeller Plane</h3>
+                <div class="stats">
+                    <div class="stat-row">
+                        <span>Speed</span>
+                        <div class="stat-bar"><div class="stat-fill speed-fill" style="width: 50%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Maneuverability</span>
+                        <div class="stat-bar"><div class="stat-fill maneuver-fill" style="width: 95%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Armor</span>
+                        <div class="stat-bar"><div class="stat-fill armor-fill" style="width: 40%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Firepower</span>
+                        <div class="stat-bar"><div class="stat-fill firepower-fill" style="width: 60%"></div></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="plane-card" data-plane="stealth">
+                <div class="plane-icon">🚀</div>
+                <h3>Stealth Bomber</h3>
+                <div class="stats">
+                    <div class="stat-row">
+                        <span>Speed</span>
+                        <div class="stat-bar"><div class="stat-fill speed-fill" style="width: 70%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Maneuverability</span>
+                        <div class="stat-bar"><div class="stat-fill maneuver-fill" style="width: 60%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Armor</span>
+                        <div class="stat-bar"><div class="stat-fill armor-fill" style="width: 85%"></div></div>
+                    </div>
+                    <div class="stat-row">
+                        <span>Firepower</span>
+                        <div class="stat-bar"><div class="stat-fill firepower-fill" style="width: 95%"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button id="startBtn" disabled>Select Your Aircraft</button>
+        <div class="instructions">
+            <p>WASD/Arrow Keys: Move | Space: Fire | Mouse: Aim</p>
+        </div>
+    </div>
+    
+    <div id="hud">
+        <div class="hud-element">Score: <span id="score">0</span></div>
+        <div class="hud-element">Enemies: <span id="enemiesLeft">0</span></div>
+    </div>
+    
+    <div id="crosshair"></div>
+    
+    <div id="levelIndicator">Level: <span id="level">1</span></div>
+    
+    <div id="healthBar">
+        <div id="healthFill"></div>
+    </div>
+    
+    <div id="ammoIndicator">Ammo: <span id="ammo">100</span>%</div>
+    
+    <div id="gameOverScreen">
+        <h2>GAME OVER</h2>
+        <p>Final Score: <span id="finalScore">0</span></p>
+    </div>
+    
+    <div id="blackScreen"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Game State
+        let gameState = 'start'; // start, playing, gameover
+        let selectedPlane = null;
+        let level = 1;
+        let score = 0;
+        
+        // Three.js variables
+        let scene, camera, renderer;
+        let playerPlane, enemyPlanes = [];
+        let bullets = [];
+        let enemyBullets = [];
+        let terrain;
+        
+        // Plane configurations
+        const planeConfigs = {
+            fighter: {
+                speed: 0.8,
+                maneuverability: 0.75,
+                armor: 60,
+                firepower: 85,
+                maxHealth: 100,
+                bulletDamage: 25,
+                fireRate: 150,
+                color: 0x4ecdc4
+            },
+            propeller: {
+                speed: 0.5,
+                maneuverability: 0.95,
+                armor: 40,
+                firepower: 60,
+                maxHealth: 80,
+                bulletDamage: 15,
+                fireRate: 200,
+                color: 0xf9ca24
+            },
+            stealth: {
+                speed: 0.7,
+                maneuverability: 0.6,
+                armor: 85,
+                firepower: 95,
+                maxHealth: 120,
+                bulletDamage: 35,
+                fireRate: 100,
+                color: 0x6c5ce7
+            }
+        };
+        
+        // Player state
+        let player = {
+            health: 100,
+            ammo: 100,
+            velocity: new THREE.Vector3(),
+            rotation: new THREE.Euler(),
+            lastFire: 0
+        };
+        
+        // Input state
+        const keys = {};
+        const mouse = new THREE.Vector2();
+        
+        // Initialize Three.js
+        function initThree() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.Fog(0x87ceeb, 500, 2000);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 5000);
+            camera.position.set(0, 50, 200);
+            
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gameCanvas'), antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(100, 200, 100);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+            
+            // Create terrain
+            createTerrain();
+            
+            // Create clouds
+            createClouds();
+        }
+        
+        function createTerrain() {
+            const terrainGeometry = new THREE.PlaneGeometry(5000, 5000, 100, 100);
+            const vertices = terrainGeometry.attributes.position.array;
+            
+            for (let i = 0; i < vertices.length; i += 3) {
+                vertices[i + 2] = Math.sin(vertices[i] * 0.01) * 20 + Math.cos(vertices[i + 1] * 0.01) * 20;
+            }
+            
+            const terrainMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x228b22,
+                flatShading: true
+            });
+            
+            terrain = new THREE.Mesh(terrainGeometry, terrainMaterial);
+            terrain.rotation.x = -Math.PI / 2;
+            terrain.position.y = -100;
+            terrain.receiveShadow = true;
+            scene.add(terrain);
+        }
+        
+        function createClouds() {
+            for (let i = 0; i < 50; i++) {
+                const cloudGeometry = new THREE.SphereGeometry(20 + Math.random() * 30, 8, 8);
+                const cloudMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial);
+                cloud.position.set(
+                    (Math.random() - 0.5) * 2000,
+                    200 + Math.random() * 300,
+                    (Math.random() - 0.5) * 2000
+                );
+                scene.add(cloud);
+            }
+        }
+        
+        function createPlane(type, isPlayer = true) {
+            const config = planeConfigs[type];
+            const planeGroup = new THREE.Group();
+            
+            // Fuselage
+            const fuselageGeometry = new THREE.ConeGeometry(5, 30, 8);
+            const fuselageMaterial = new THREE.MeshStandardMaterial({ 
+                color: config.color,
+                metalness: 0.7,
+                roughness: 0.3
+            });
+            const fuselage = new THREE.Mesh(fuselageGeometry, fuselageMaterial);
+            fuselage.rotation.x = Math.PI / 2;
+            planeGroup.add(fuselage);
+            
+            // Wings
+            const wingGeometry = new THREE.BoxGeometry(40, 1, 8);
+            const wingMaterial = new THREE.MeshStandardMaterial({ 
+                color: config.color,
+                metalness: 0.7,
+                roughness: 0.3
+            });
+            const wings = new THREE.Mesh(wingGeometry, wingMaterial);
+            wings.position.z = 5;
+            planeGroup.add(wings);
+            
+            // Tail
+            const tailGeometry = new THREE.BoxGeometry(15, 1, 6);
+            const tail = new THREE.Mesh(tailGeometry, wingMaterial);
+            tail.position.z = -12;
+            planeGroup.add(tail);
+            
+            // Vertical stabilizer
+            const stabilizerGeometry = new THREE.BoxGeometry(1, 8, 6);
+            const stabilizer = new THREE.Mesh(stabilizerGeometry, wingMaterial);
+            stabilizer.position.set(0, 4, -12);
+            planeGroup.add(stabilizer);
+            
+            // Engine glow
+            if (type === 'fighter' || type === 'stealth') {
+                const engineGeometry = new THREE.CylinderGeometry(2, 3, 5, 8);
+                const engineMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xff6600,
+                    emissive: 0xff6600,
+                    emissiveIntensity: 0.5
+                });
+                const engine = new THREE.Mesh(engineGeometry, engineMaterial);
+                engine.rotation.x = Math.PI / 2;
+                engine.position.z = -15;
+                planeGroup.add(engine);
+            }
+            
+            // Propeller for propeller plane
+            if (type === 'propeller') {
+                const propellerGeometry = new THREE.BoxGeometry(20, 1, 1);
+                const propellerMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+                const propeller = new THREE.Mesh(propellerGeometry, propellerMaterial);
+                propeller.position.z = 15;
+                planeGroup.add(propeller);
+                planeGroup.userData.propeller = propeller;
+            }
+            
+            planeGroup.castShadow = true;
+            planeGroup.userData = {
+                type: type,
+                health: config.maxHealth,
+                maxHealth: config.maxHealth,
+                config: config,
+                isPlayer: isPlayer,
+                velocity: new THREE.Vector3(),
+                lastFire: 0
+            };
+            
+            return planeGroup;
+        }
+        
+        function spawnEnemies(count) {
+            enemyPlanes = [];
+            const types = ['fighter', 'propeller', 'stealth'];
+            
+            for (let i = 0; i < count; i++) {
+                const type = types[Math.floor(Math.random() * types.length)];
+                const enemy = createPlane(type, false);
+                
+                // Random position away from player
+                const angle = (i / count) * Math.PI * 2;
+                const distance = 300 + Math.random() * 200;
+                enemy.position.set(
+                    Math.cos(angle) * distance,
+                    50 + Math.random() * 100,
+                    Math.sin(angle) * distance
+                );
+                
+                enemy.rotation.y = angle + Math.PI; // Face towards center
+                
+                scene.add(enemy);
+                enemyPlanes.push(enemy);
+            }
+        }
+        
+        function fireBullet(plane, isPlayer) {
+            const config = plane.userData.config;
+            const now = Date.now();
+            
+            if (now - plane.userData.lastFire < config.fireRate) return;
+            if (isPlayer && player.ammo <= 0) return;
+            
+            plane.userData.lastFire = now;
+            
+            if (isPlayer) {
+                player.ammo -= 2;
+                updateHUD();
+            }
+            
+            const bulletGeometry = new THREE.SphereGeometry(1, 8, 8);
+            const bulletMaterial = new THREE.MeshBasicMaterial({ 
+                color: isPlayer ? 0xffff00 : 0xff0000 
+            });
+            
+            const bullet = new THREE.Mesh(bulletGeometry, bulletMaterial);
+            bullet.position.copy(plane.position);
+            
+            // Get forward direction
+            const forward = new THREE.Vector3(0, 0, 1);
+            forward.applyQuaternion(plane.quaternion);
+            bullet.userData = {
+                velocity: forward.multiplyScalar(isPlayer ? 5 : 3),
+                isPlayer: isPlayer,
+                damage: config.bulletDamage,
+                life: 100
+            };
+            
+            scene.add(bullet);
+            
+            if (isPlayer) {
+                bullets.push(bullet);
+            } else {
+                enemyBullets.push(bullet);
+            }
+            
+            // Create muzzle flash effect
+            createMuzzleFlash(plane, isPlayer);
+        }
+        
+        function createMuzzleFlash(plane, isPlayer) {
+            const flashGeometry = new THREE.SphereGeometry(3, 8, 8);
+            const flashMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xffff00,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const flash = new THREE.Mesh(flashGeometry, flashMaterial);
+            flash.position.copy(plane.position);
+            const forward = new THREE.Vector3(0, 0, 1);
+            forward.applyQuaternion(plane.quaternion);
+            flash.position.add(forward.multiplyScalar(20));
+            
+            scene.add(flash);
+            
+            // Remove flash after short time
+            setTimeout(() => {
+                scene.remove(flash);
+            }, 50);
+        }
+        
+        function updateBullets() {
+            // Update player bullets
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.position.add(bullet.userData.velocity);
+                bullet.userData.life--;
+                
+                // Check collision with enemies
+                for (let j = enemyPlanes.length - 1; j >= 0; j--) {
+                    const enemy = enemyPlanes[j];
+                    if (bullet.position.distanceTo(enemy.position) < 30) {
+                        enemy.userData.health -= bullet.userData.damage;
+                        createExplosion(bullet.position, 5);
+                        scene.remove(bullet);
+                        bullets.splice(i, 1);
+                        
+                        if (enemy.userData.health <= 0) {
+                            destroyEnemy(j);
+                        }
+                        break;
+                    }
+                }
+                
+                if (bullet.userData.life <= 0) {
+                    scene.remove(bullet);
+                    bullets.splice(i, 1);
+                }
+            }
+            
+            // Update enemy bullets
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                const bullet = enemyBullets[i];
+                bullet.position.add(bullet.userData.velocity);
+                bullet.userData.life--;
+                
+                // Check collision with player
+                if (bullet.position.distanceTo(playerPlane.position) < 30) {
+                    player.health -= bullet.userData.damage;
+                    createExplosion(bullet.position, 5);
+                    scene.remove(bullet);
+                    enemyBullets.splice(i, 1);
+                    updateHUD();
+                    
+                    if (player.health <= 0) {
+                        gameOver();
+                    }
+                    continue;
+                }
+                
+                if (bullet.userData.life <= 0) {
+                    scene.remove(bullet);
+                    enemyBullets.splice(i, 1);
+                }
+            }
+        }
+        
+        function createExplosion(position, size) {
+            const explosionGeometry = new THREE.SphereGeometry(size, 16, 16);
+            const explosionMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xff6600,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const explosion = new THREE.Mesh(explosionGeometry, explosionMaterial);
+            explosion.position.copy(position);
+            scene.add(explosion);
+            
+            // Animate explosion
+            let scale = 1;
+            const animate = () => {
+                scale += 0.2;
+                explosion.scale.setScalar(scale);
+                explosion.material.opacity -= 0.05;
+                
+                if (explosion.material.opacity > 0) {
+                    requestAnimationFrame(animate);
+                } else {
+                    scene.remove(explosion);
+                }
+            };
+            animate();
+        }
+        
+        function destroyEnemy(index) {
+            const enemy = enemyPlanes[index];
+            createExplosion(enemy.position, 15);
+            scene.remove(enemy);
+            enemyPlanes.splice(index, 1);
+            score += 100;
+            updateHUD();
+            
+            if (enemyPlanes.length === 0) {
+                nextLevel();
+            }
+        }
+        
+        function updatePlayer() {
+            if (!playerPlane) return;
+            
+            const config = playerPlane.userData.config;
+            
+            // Movement based on input
+            const moveSpeed = config.speed * 2;
+            const turnSpeed = config.maneuverability * 0.03;
+            
+            if (keys['KeyW'] || keys['ArrowUp']) {
+                playerPlane.rotation.x -= turnSpeed;
+                playerPlane.position.y += moveSpeed * 0.5;
+            }
+            if (keys['KeyS'] || keys['ArrowDown']) {
+                playerPlane.rotation.x += turnSpeed;
+                playerPlane.position.y -= moveSpeed * 0.5;
+            }
+            if (keys['KeyA'] || keys['ArrowLeft']) {
+                playerPlane.rotation.z += turnSpeed;
+                playerPlane.rotation.y += turnSpeed * 0.5;
+                playerPlane.position.x -= moveSpeed * 0.5;
+            }
+            if (keys['KeyD'] || keys['ArrowRight']) {
+                playerPlane.rotation.z -= turnSpeed;
+                playerPlane.rotation.y -= turnSpeed * 0.5;
+                playerPlane.position.x += moveSpeed * 0.5;
+            }
+            
+            // Constant forward movement
+            const forward = new THREE.Vector3(0, 0, 1);
+            forward.applyQuaternion(playerPlane.quaternion);
+            playerPlane.position.add(forward.multiplyScalar(moveSpeed * 0.3));
+            
+            // Rotate propeller if applicable
+            if (playerPlane.userData.propeller) {
+                playerPlane.userData.propeller.rotation.z += 0.5;
+            }
+            
+            // Keep player in bounds
+            playerPlane.position.x = Math.max(-1000, Math.min(1000, playerPlane.position.x));
+            playerPlane.position.y = Math.max(0, Math.min(500, playerPlane.position.y));
+            playerPlane.position.z = Math.max(-1000, Math.min(1000, playerPlane.position.z));
+            
+            // Camera follow
+            const cameraOffset = new THREE.Vector3(0, 30, -80);
+            cameraOffset.applyQuaternion(playerPlane.quaternion);
+            camera.position.lerp(playerPlane.position.clone().add(cameraOffset), 0.1);
+            camera.lookAt(playerPlane.position);
+            
+            // Auto-reload ammo
+            if (player.ammo < 100) {
+                player.ammo += 0.1;
+                updateHUD();
+            }
+        }
+        
+        function updateEnemies() {
+            enemyPlanes.forEach(enemy => {
+                // Simple AI: move towards player
+                const direction = new THREE.Vector3();
+                direction.subVectors(playerPlane.position, enemy.position).normalize();
+                
+                // Move towards player
+                const speed = enemy.userData.config.speed * 1.5;
+                enemy.position.add(direction.multiplyScalar(speed));
+                
+                // Rotate to face player
+                enemy.lookAt(playerPlane.position);
+                
+                // Rotate propeller if applicable
+                if (enemy.userData.propeller) {
+                    enemy.userData.propeller.rotation.z += 0.5;
+                }
+                
+                // Occasionally fire at player
+                if (Math.random() < 0.02 && enemy.position.distanceTo(playerPlane.position) < 300) {
+                    fireBullet(enemy, false);
+                }
+            });
+        }
+        
+        function updateHUD() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('enemiesLeft').textContent = enemyPlanes.length;
+            document.getElementById('healthFill').style.width = `${(player.health / playerPlane.userData.config.maxHealth) * 100}%`;
+            document.getElementById('ammo').textContent = Math.round(player.ammo);
+        }
+        
+        function nextLevel() {
+            level++;
+            document.getElementById('level').textContent = level;
+            
+            // Reset player position
+            playerPlane.position.set(0, 50, 0);
+            playerPlane.rotation.set(0, 0, 0);
+            
+            // Spawn more enemies
+            spawnEnemies(2 + level);
+        }
+        
+        function gameOver() {
+            gameState = 'gameover';
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOverScreen').style.display = 'flex';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('crosshair').style.display = 'none';
+            document.getElementById('levelIndicator').style.display = 'none';
+            document.getElementById('healthBar').style.display = 'none';
+            document.getElementById('ammoIndicator').style.display = 'none';
+            
+            // Make plane fall
+            if (playerPlane) {
+                const fallInterval = setInterval(() => {
+                    playerPlane.rotation.x += 0.1;
+                    playerPlane.position.y -= 5;
+                    
+                    if (playerPlane.position.y <= -100) {
+                        clearInterval(fallInterval);
+                        setTimeout(() => {
+                            document.getElementById('blackScreen').style.display = 'block';
+                            setTimeout(() => {
+                                resetGame();
+                            }, 2000);
+                        }, 500);
+                    }
+                }, 50);
+            }
+        }
+        
+        function resetGame() {
+            // Clean up scene
+            if (playerPlane) {
+                scene.remove(playerPlane);
+                playerPlane = null;
+            }
+            enemyPlanes.forEach(enemy => scene.remove(enemy));
+            enemyPlanes = [];
+            bullets.forEach(bullet => scene.remove(bullet));
+            bullets = [];
+            enemyBullets.forEach(bullet => scene.remove(bullet));
+            enemyBullets = [];
+            
+            // Reset game state
+            gameState = 'start';
+            level = 1;
+            score = 0;
+            player.health = 100;
+            player.ammo = 100;
+            selectedPlane = null;
+            
+            // Hide UI
+            document.getElementById('blackScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'flex';
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('startBtn').textContent = 'Select Your Aircraft';
+            
+            // Reset plane selection
+            document.querySelectorAll('.plane-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+        }
+        
+        function startGame() {
+            if (!selectedPlane) return;
+            
+            gameState = 'playing';
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('crosshair').style.display = 'block';
+            document.getElementById('levelIndicator').style.display = 'block';
+            document.getElementById('healthBar').style.display = 'block';
+            document.getElementById('ammoIndicator').style.display = 'block';
+            
+            // Create player plane
+            playerPlane = createPlane(selectedPlane, true);
+            playerPlane.position.set(0, 50, 0);
+            scene.add(playerPlane);
+            
+            // Reset player stats
+            const config = planeConfigs[selectedPlane];
+            player.health = config.maxHealth;
+            player.ammo = 100;
+            updateHUD();
+            
+            // Spawn enemies
+            spawnEnemies(2 + level);
+        }
+        
+        // Event Listeners
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            
+            if (e.code === 'Space' && gameState === 'playing') {
+                fireBullet(playerPlane, true);
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+        
+        document.addEventListener('click', () => {
+            if (gameState === 'playing') {
+                fireBullet(playerPlane, true);
+            }
+        });
+        
+        // Plane selection
+        document.querySelectorAll('.plane-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.plane-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedPlane = card.dataset.plane;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('startBtn').textContent = 'Start Mission';
+            });
+        });
+        
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        
+        // Window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Game loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (gameState === 'playing') {
+                updatePlayer();
+                updateEnemies();
+                updateBullets();
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Initialize
+        initThree();
+        animate();
+    </script>
+</body>
+</html>
